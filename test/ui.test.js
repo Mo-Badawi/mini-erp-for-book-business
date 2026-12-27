@@ -1,53 +1,92 @@
-// The pages in a browser (needs Playwright): run with  node test/ui.test.js desk|phone|mid|live
-// 'live' uses a stand-in for the saved database. Screenshots go to a temporary folder.
-const {chromium}=require('playwright');const path=require('path');const S=require('fs').mkdtempSync(path.join(require('os').tmpdir(),'erp-'))+'/';const assert=require('assert');
-const mock=()=>{const store=window.__s={};const L=[];const fz=o=>JSON.parse(JSON.stringify(o));
- const mg=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')mg(a[k],b[k]);else a[k]=b[k]}return a};
- const snap=c=>{const ds=Object.keys(store).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.split('/')[1],exists:true,data:()=>Object.freeze(fz(store[k]))}));return{docs:ds,size:ds.length,empty:!ds.length,metadata:{fromCache:false}}};
- const fire=p=>{const c=p.split('/')[0];L.filter(l=>l.c===c&&!l.off).forEach(l=>setTimeout(()=>!l.off&&l.f(snap(c)),2))};
- const db={collection:c=>({onSnapshot(f){const l={c,f};L.push(l);setTimeout(()=>f(snap(c)),5);return()=>{l.off=1}}}),doc:p=>({get:async()=>({exists:!!store[p],metadata:{fromCache:false},data:()=>store[p]}),set:async d=>{store[p]=fz(d);fire(p)},update:async d=>{if(!store[p])throw{code:'invalid_argument'};mg(store[p],fz(d));fire(p)}})};
- window.claude={use:async n=>n==='db'?db:n==='downloads'?{save:async x=>{window.__f=x}}:null}};
-(async()=>{const br=await chromium.launch();const errs=[];
- const mk=async(o,live)=>{const p=await br.newPage(o);p.setDefaultTimeout(4000);p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>m.type()==='error'&&!/ERR_|Failed to load/.test(m.text())&&errs.push(m.text()));if(live)await p.addInitScript(mock);await p.goto(require('url').pathToFileURL(path.join(__dirname,'..','index.html')).href);await p.waitForTimeout(400);return p};
- const wide=async(p,t)=>{const w=await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);if(w[0]>w[1])errs.push('overflow '+t+' '+w)};
- const W=process.argv[2];const go=async(p,h)=>{await p.evaluate(h=>location.hash=h,h);await p.waitForTimeout(120)};
- if(W==='desk'){const p=await mk({viewport:{width:1280,height:860}});
- await p.click('[data-do=demo]');
- for(const h of['home','sell','orders','stock','buying','people','money','reports','guide','shop']){await go(p,h);await p.screenshot({path:S+'d-'+h+'.png'})}
- }else if(W==='phone'){const m=await mk({viewport:{width:390,height:800}});await m.screenshot({path:S+'m-welcome.png'});await m.click('[data-do=demo]');
- for(const h of['home','sell','orders','stock','buying','people','money','reports','guide','shop']){await go(m,h);await wide(m,h);if(h==='sell'){await m.click('.item >> nth=0');assert(await m.isVisible('#jump'));await m.screenshot({path:S+'m-jump.png'});await m.click('#jump');await m.waitForTimeout(150);assert(!await m.isVisible('#jump'));await m.screenshot({path:S+'m-basket.png'})}if(['home','sell','stock'].includes(h))await m.screenshot({path:S+'m-'+h+'.png'})}
- }else if(W==='mid'){const mid=await mk({viewport:{width:720,height:800},colorScheme:'dark'});await mid.click('[data-do=demo]');for(const h of['home','sell','orders','reports']){await go(mid,h);await wide(mid,'mid '+h);await mid.screenshot({path:S+'k-'+h+'.png'})}
- }else{
- const l=await mk({viewport:{width:1280,height:860}},true);const save=async()=>{await l.click('#form .foot .main');await l.waitForTimeout(80)};
- await l.screenshot({path:S+'l-welcome.png'});
- await l.fill('#wname','<b>Nour & Co</b>');await l.selectOption('#wcur','JOD');await l.click('[data-do=createShop]');await l.waitForTimeout(100);
- await go(l,'buying');await l.click('.head [data-name=contact]');await l.fill('#d-name','Wholesaler');await save();
- await go(l,'stock');await l.click('.head [data-name=product]');await l.fill('#d-name','Emma');await l.fill('#d-code','978');await l.fill('#d-price','10');await l.fill('#d-cost','4');await l.fill('#d-oq','5');await l.fill('#d-min','3');await l.selectOption('#d-sup',{index:1});await save();
- await l.click('.head [data-name=import]');await l.fill('#d-rows','Name\tType\tAuthor\tCode\tCategory\tCost\tPrice\tQuantity\tReorder at\nMug\tgift\t\tM1\tHome\t3\t8\t6\t1\nCard\tgift\t\t\tHome\t0.5\t2\t20\t5');await save();
- await l.click('.head [data-name=product]');await l.selectOption('#d-type','set');await l.fill('#d-name','Box');await l.fill('#d-price','20');await l.click('[data-do=addLine]');await l.selectOption('#d-lp0',{label:'Emma'});await l.selectOption('#d-lp1',{label:'Mug'});await l.fill('#d-lq1','2');await l.click('[data-do=addLine]');await l.click('[data-do=dropLine][data-n="2"]');await l.screenshot({path:S+'l-set.png'});await save();
- await go(l,'money');await l.click('[data-name=owner]');await l.fill('#d-amt','100');await save();
- await l.click('[data-name=contact]').catch(()=>{});
- await go(l,'people');await l.click('.head [data-name=contact]');await l.fill('#d-name','Lina');await l.fill('#d-addr','Road 1');await save();
- await go(l,'sell');await l.fill('#sellq','978');await l.press('#sellq','Enter');await l.click('.item:has-text("Box")');await l.fill('#bdisc','10%');await l.selectOption('#bcust',{label:'Lina'});assert(!await l.isVisible('#bship'));await l.check('#bdel');await l.fill('#bship','3');await l.fill('#bpaid','10');
- await l.screenshot({path:S+'l-sell.png'});await l.click('#bgo');await l.waitForTimeout(150);await l.screenshot({path:S+'l-receipt.png'});
- let r=await l.evaluate(()=>({t:[...B.sales.values()][0].total,due:B.owed,st:S.products.map(p=>[p.name,qtyOf(p)])}));console.log(JSON.stringify(r));assert.equal(r.t,30);assert.equal(r.due,20);
- await l.click('[data-do=shut]');await go(l,'orders');await l.click('[data-do=nextStage]');await l.waitForTimeout(80);
- await l.click('tr.go');await l.click('[data-name=collect]');await l.fill('#d-amt','5');await save();
- await l.click('tr.go');await l.click('[data-name=ret]');await l.fill('#d-r1','1');await save();console.log(await l.textContent('#toast'));
- await go(l,'stock');await l.click('[data-name=countAll]');await l.locator('[aria-label="Counted Emma"]').fill('2');await save();
- await go(l,'buying');await l.click('[data-v=reorder]');await l.click('[data-do=reorder]');await l.fill('#d-ship','2');await l.screenshot({path:S+'l-po.png'});await save();
- await l.click('[data-name=receive]');await save();await l.click('td [data-name=pay]');await save();
- await go(l,'money');await l.click('[data-name=expense]');await l.fill('#d-amt','7.5');await save();await l.click('[data-name=till]');await l.fill('#d-n','100');await save();
- const inv=()=>l.evaluate(()=>{const p=Core.profit(B);return{L:B.opening+B.own+p.net,A:B.cashAll+B.stockValue+B.owed-B.owing-B.taxDue,docs:Object.keys(__s),cash:B.cash,st:S.products.map(p=>[p.name,qtyOf(p)])}});
- r=await inv();console.log(JSON.stringify(r));assert(Math.abs(r.L-r.A)<.01);
- await go(l,'shop');await l.click('[data-do=backup]');const bk=await l.evaluate(()=>__f.data);
- await go(l,'reports');await l.screenshot({path:S+'l-rep.png',fullPage:true});await l.click('[data-do=csv][data-v=sales]');console.log(await l.evaluate(()=>__f.data));
- // restore into a new shop
- const l2=await mk({viewport:{width:1100,height:800}},true);await l2.fill('#wname','X');await l2.click('[data-do=createShop]');await l2.waitForTimeout(80);await go(l2,'shop');require('fs').writeFileSync(S+'bk.json',bk);await l2.setInputFiles('#restore',S+'bk.json');await l2.waitForTimeout(400);
- const a=await l2.evaluate(()=>[B.cashAll,B.stockValue,B.owed]),b=await l.evaluate(()=>[B.cashAll,B.stockValue,B.owed]);console.log(a,b);assert.deepEqual(a,b);
- // demo round trip from a live shop leaves it intact
- await l2.evaluate(()=>enterDemo());await l2.waitForTimeout(80);await l2.click('[data-do=leaveDemo]');await l2.waitForTimeout(150);assert.equal(await l2.evaluate(()=>mode+S.products.length),'live4');
- // cancel sale
- await go(l,'orders');await l.click('[data-v=all]');await l.click('tr.go');await l.click('[data-name=cancelSale]');await l.click('[data-do=voidSale]');await l.waitForTimeout(80);r=await inv();console.log(JSON.stringify(r));assert(Math.abs(r.L-r.A)<.01);
- }
- console.log(W,'errors',errs);if(errs.length)process.exitCode=1;await br.close()})().catch(e=>{console.error(e);process.exit(1)});
+// The app in a browser (needs Playwright): run with  node test/ui.test.js looks|phone|dark|work|claude
+// 'work' runs a business from start to finish in the browser's own storage. 'claude' uses a stand-in for Claude's database.
+// Screenshots go to the folder in SHOTS, or a temporary one.
+const { chromium } = require('playwright'), assert = require('assert'), fs = require('fs'), path = require('path'), http = require('http');
+const root = path.join(__dirname, '..'), shots = process.env.SHOTS || fs.mkdtempSync(path.join(require('os').tmpdir(), 'erp-')), part = process.argv[2];
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const LISTS = ['home', 'pos', 'orders', 'shipments', 'invoices', 'customers', 'items', 'categories', 'movements', 'offers', 'purchases', 'suppliers', 'money', 'reports', 'setup', 'help', 'edit-new'];
+const DIALOGS = ['item', 'import', 'category', 'count', 'offer', 'reorder', 'po', 'expense', 'owner', 'transfer', 'till'];
+const claude = () => {
+  const store = window.__store = {}, L = [], cp = o => JSON.parse(JSON.stringify(o)), mg = (a, b) => { for (const k in b) if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k]) mg(a[k], b[k]); else a[k] = b[k]; };
+  const snap = c => { const docs = Object.keys(store).filter(k => k.startsWith(c + '/')).map(k => ({ id: k.split('/')[1], exists: true, data: () => Object.freeze(cp(store[k])) })); return { docs, size: docs.length, metadata: { fromCache: false } }; };
+  const fire = p => L.filter(l => l.c === p.split('/')[0]).forEach(l => setTimeout(() => l.f(snap(l.c)), 3));
+  const db = { collection: c => ({ onSnapshot(f) { const l = { c, f }; L.push(l); setTimeout(() => f(snap(c)), 5); return () => L.splice(L.indexOf(l), 1); } }), doc: p => ({ get: async () => ({ exists: !!store[p], metadata: { fromCache: false } }), set: async d => { store[p] = cp(d); fire(p); }, update: async d => { if (!store[p]) throw { code: 'invalid_argument' }; mg(store[p], cp(d)); fire(p); }, delete: async () => { delete store[p]; fire(p); } }) };
+  window.claude = { use: async n => n === 'db' ? db : n === 'downloads' ? { save: async f => { window.__file = f; } } : null };
+};
+(async () => {
+  const server = http.createServer((q, r) => { const f = path.join(root, path.normalize(q.url.split(/[?#]/)[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': mime[path.extname(f)] || 'text/plain' }); r.end(d); }); }).listen(0);
+  await new Promise(r => server.on('listening', r)); const url = `http://localhost:${server.address().port}/`;
+  const br = await chromium.launch(), errs = [];
+  const open = async (opt, ctx) => { ctx ||= await br.newContext({ acceptDownloads: true, ...opt }); const p = await ctx.newPage(); p.setDefaultTimeout(4000); p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1])); p.on('console', m => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && errs.push(m.text())); if (part === 'claude') await p.addInitScript(claude); await p.goto(url); await p.waitForFunction(() => mode !== 'wait'); return p; };
+  const go = async (p, h) => { await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(60); }, shot = (p, n, o) => p.screenshot({ path: path.join(shots, part + '-' + n + '.png'), ...o });
+  const wide = async (p, n) => { const [a, b] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); if (a > b) errs.push(`${n} is ${a - b}px too wide`); };
+  const ok = async p => { await p.click('#d-save'); await p.waitForTimeout(50); const e = await p.evaluate(() => $('d-err')?.textContent); assert(!e, 'dialog says: ' + e); };
+  const pick = async (p, id, q) => { await p.fill('#' + id, q); await p.press('#' + id, 'Enter'); await p.waitForTimeout(20); };
+  const sound = async (p, label) => { const [a, b] = await p.evaluate(() => { const r = Core.profit(B); return [B.opening + B.own + r.net, B.cashAll + B.stockValue + B.owed - B.owing - B.taxDue]; }); assert(Math.abs(a - b) < .01, `${label}: ${a} against ${b}`); };
+
+  if (['looks', 'phone', 'dark'].includes(part)) {
+    const p = await open({ looks: { viewport: { width: 1360, height: 900 } }, phone: { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true }, dark: { viewport: { width: 740, height: 900 }, colorScheme: 'dark' } }[part]);
+    await shot(p, 'welcome'); await p.click('[data-do=demo]');
+    const recs = await p.evaluate(() => { const o = [...B.orders.values()], f = (l, t) => [...l].find(t)?.id; return ['order-' + f(o, x => x.stage === 'To ship'), 'order-' + f(o, x => x.stage === 'Shipped'), 'shipment-' + f(B.shipments.values(), s => s.status === 'packing'), 'invoice-' + f(B.invoices.values(), v => v.late), 'invoice-' + f(B.invoices.values(), v => v.rets.length), 'customer-c6', 'item-p1', 'item-p23', 'item-p24', 'offer-o1', 'offer-o2', 'offer-o3', 'purchase-' + [...B.pos.keys()].at(-1), 'supplier-s1', 'order-nothing']; });
+    for (const h of [...LISTS, ...recs]) { await go(p, h); await wide(p, h); await shot(p, h.replace(/-e\d+/, '')); }
+    assert.equal(await p.evaluate(() => document.body.innerText.match(/undefined|NaN|\[object/)), null);
+    for (const d of DIALOGS) { await p.evaluate(d => Open(d), d); await p.waitForTimeout(30); await wide(p, d); assert(await p.evaluate(() => dlg.scrollWidth <= dlg.clientWidth + 1), d + ' dialog too wide'); await shot(p, 'dlg-' + d); await p.keyboard.press('Escape'); }
+    if (part === 'phone') { await p.click('#burger'); await p.waitForTimeout(250); await shot(p, 'menu'); await p.click('#nav a[href="#pos"]'); await p.waitForTimeout(250); await p.click('.tile >> nth=0'); await p.click('#jump'); await p.waitForTimeout(150); await shot(p, 'cart'); }
+    if (part === 'looks') { await p.click('#newbtn'); await p.fill('#gq', 'jane'); await p.waitForTimeout(30); await shot(p, 'search'); await p.press('#gq', 'Enter'); await p.waitForTimeout(50); assert.match(await p.evaluate(() => location.hash), /item-/); await go(p, 'orders'); await p.click('#orders-body th button >> nth=6'); await p.click('#orders-tabs button >> nth=4'); await p.click('#orders-body tbody tr >> nth=0'); assert.match(await p.evaluate(() => location.hash), /order-/); await p.click('[data-do=leaveDemo]'); await p.waitForFunction(() => mode === 'new'); }
+  }
+
+  if (part === 'work') {
+    const p = await open({ viewport: { width: 1360, height: 900 } }), nr = (f, a) => p.evaluate(f, a);
+    await p.fill('#w-name', '<i>Nour & Sons</i>'); await p.selectOption('#w-cur', 'JOD'); await p.click('[data-do=createShop]'); await p.waitForFunction(() => mode === 'live'); await shot(p, 'first-day');
+    const D = async (n, a, x) => { await p.evaluate(([n, a, x]) => Open(n, a, x), [n, a, x]); };
+    await D('contact', 'suppliers'); await p.fill('#d-name', 'Wholesaler'); await ok(p);
+    await D('item'); await p.fill('#d-name', 'Emma'); await p.fill('#d-sku', '978'); await p.fill('#d-price', '10'); await p.fill('#d-cost', '4'); await p.fill('#d-oq', '5'); await p.fill('#d-min', '3'); await p.fill('#d-cat', 'Novels'); await p.selectOption('#d-sup', { index: 1 }); await ok(p);
+    await D('import'); await p.fill('#d-rows', 'Name\tType\tAuthor\tCode\tCategory\tCost\tPrice\tQuantity\tReorder at\nMug\tgift\t\tM1\tHome\t3\t8\t6\t1\nCard\tgift\t\tC1\tHome\t0.5\t2\t20\t5'); await ok(p);
+    await D('item'); await p.selectOption('#d-type', 'set'); await p.fill('#d-name', 'Box'); await p.fill('#d-price', '20'); await pick(p, 'dpick', '978'); await pick(p, 'dpick', 'M1'); await pick(p, 'dpick', 'M1'); await shot(p, 'dlg-box'); await ok(p);
+    assert.deepEqual(await nr(() => S.items.find(i => i.type === 'set').parts.map(x => x.q)), [1, 2]);
+    await nr(() => Open('category', S.categories.find(c => c.name === 'Novels').id)); await p.fill('#d-tax', '10'); await ok(p);
+    await D('owner'); await p.fill('#d-amt', '100'); await ok(p); await D('contact', 'customers'); await p.fill('#d-name', 'Lina'); await p.fill('#d-phone', '0790000000'); await p.fill('#d-addr', 'Road 1'); await ok(p);
+    // offers: made in the dialog, applied by themselves and by code
+    await go(p, 'offers'); await p.click('.head [data-name=offer]'); await p.fill('#d-name', 'Three for two'); await p.selectOption('#d-kind', 'bxgy'); await p.selectOption('#d-scope', 'cats'); await p.locator('label.check', { hasText: 'Home' }).click(); await shot(p, 'dlg-offer'); await ok(p); assert.match(await nr(() => location.hash), /offer-/);
+    await D('offer'); await p.fill('#d-name', 'Friends'); await p.fill('#d-value', '10'); await p.fill('#d-code', 'friend'); await p.fill('#d-min', '20'); await ok(p);
+    await D('offer'); await p.fill('#d-name', 'Bad'); await p.click('#d-save'); assert.match(await p.textContent('#d-err'), /percentage/); await p.keyboard.press('Escape');
+    // a sales order, step by step
+    await go(p, 'edit-new'); await pick(p, 'epick', '978'); await pick(p, 'epick', '978'); await pick(p, 'epick', 'card'); await p.fill('[data-eq="1"]', '3'); await p.press('[data-eq="1"]', 'Tab'); await p.selectOption('#e-cust', { label: 'Lina' }); assert.equal(await p.inputValue('#e-addr'), 'Road 1'); await p.fill('#e-ship', '3'); await p.fill('#e-code', 'friend'); await shot(p, 'order-edit');
+    await p.click('[data-do=confirmDraft]'); await p.waitForFunction(() => location.hash.startsWith('#order-')); let o = await nr(() => { const o = [...B.orders.values()][0]; return { t: o.total, tax: o.tax, offs: o.offs.map(x => x.amt), free: lv(S.items.find(i => i.sku === '978')).free, stage: o.stage }; });
+    assert.deepEqual(o, { t: 24.6, tax: 1.636, offs: [2, 2.4], free: 3, stage: 'To ship' });     // 20 + 6, one card free, 10% off, 3 delivery
+    await p.click('.head [data-name=ship]'); await p.fill('#d-s0', '1'); await p.fill('#d-carrier', 'Aramex'); await ok(p); assert.equal(await nr(() => [...B.orders.values()][0].stage), 'Part shipped'); await shot(p, 'order');
+    await p.click('.head [data-name=ship]'); await p.selectOption('#d-status', 'packing'); await ok(p); await nr(() => go('shipment-' + [...B.shipments.keys()][1])); await p.click('[data-do=shipNow]'); await p.waitForTimeout(60); await p.click('[data-do=shipDone]'); await p.waitForTimeout(60);
+    await nr(() => go('order-' + [...B.orders.keys()][0])); await p.click('.head [data-name=invoice]'); await ok(p); await p.waitForFunction(() => location.hash.startsWith('#invoice-')); await p.click('.head [data-name=collect]'); await p.fill('#d-amt', '30'); await p.click('#d-save'); assert.match(await p.textContent('#d-err'), /more than/); await p.fill('#d-amt', '10'); await ok(p); await shot(p, 'invoice');
+    assert.equal(await nr(() => B.owed), 14.6); await sound(p, 'part paid');
+    await p.evaluate(() => { window.print = () => { window.__printed = $('paper').innerText; }; }); await p.click('.head [data-do=print]'); assert.match(await nr(() => __printed), /INV-0001[\s\S]*Still to pay/); assert.match(await nr(() => __printed), /<i>Nour & Sons<\/i>/);
+    await p.click('.head [data-name=credit]'); await p.fill('#d-r0', '1'); await ok(p); await sound(p, 'credit'); assert.equal(await nr(() => lv(S.items.find(i => i.sku === '978')).hand), 4);
+    // the till
+    await go(p, 'pos'); await p.fill('#posq', '978'); await p.press('#posq', 'Enter'); await p.click('.tile:has-text("Box")'); await p.fill('#c-paid', '20'); await p.click('#cgo'); assert.match(await p.textContent('#toast'), /customer first/); await p.fill('#c-paid', '50'); await shot(p, 'pos'); await p.click('#cgo'); await p.waitForSelector('#d-text'); assert.match(await p.textContent('#form h2'), /20/); await shot(p, 'receipt'); await p.click('[data-do=shut]'); await sound(p, 'till');
+    assert.equal(await nr(() => lv(S.items.find(i => i.name === 'Emma')).hand), 2); assert.equal(await nr(() => lv(S.items.find(i => i.name === 'Mug')).hand), 4);
+    // buying what ran low
+    await D('reorder'); await p.click('#form [data-name=po]'); await p.fill('#d-ship', '2'); await shot(p, 'dlg-po'); await ok(p); await p.click('.head [data-name=receive]'); await ok(p); await p.click('.head [data-name=paySup]'); await ok(p); await sound(p, 'purchase'); assert.equal(await nr(() => B.owing), 0);
+    await D('expense'); await p.fill('#d-amt', '7.5'); await ok(p); await D('till'); await p.fill('#d-n', '100'); await ok(p); await sound(p, 'expense and count');
+    // it is really stored: reload, and a second tab
+    const sum = () => JSON.stringify([B.cash, B.stockValue, B.owed, S.items.length, S.offers.length, B.orders.size]), before = await nr(sum);
+    await p.reload(); await p.waitForFunction(() => mode === 'live'); assert.equal(await nr(sum), before, 'same after a reload');
+    const q = await open(null, p.context()); assert.equal(await q.evaluate(sum), before, 'same in a second tab');
+    await Promise.all([p, q].map((t, i) => t.evaluate(i => Store.add({ kind: 'exp', cat: 'Other', amt: i + 1, acc: 'cash', note: 'tab' }), i))); await p.waitForTimeout(150); assert.equal(await nr(() => S.entries.filter(e => e.note === 'tab').length), 2); assert.equal(await q.evaluate(() => S.entries.filter(e => e.note === 'tab').length), 2); await p.reload(); await p.waitForFunction(() => mode === 'live'); assert.equal(await nr(() => S.entries.filter(e => e.note === 'tab').length), 2, 'both tabs were stored'); await q.close();
+    // backup, erase, restore
+    await go(p, 'setup'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.card [data-do=backup]')]), file = path.join(shots, 'backup.json'); await dl.saveAs(file); const full = await nr(sum);
+    await nr(() => go('home')); await go(p, 'setup'); await p.click('[data-name=erase]'); await p.fill('#d-name', 'x'); await p.click('#d-save'); assert.match(await p.textContent('#d-err'), /does not match/); await p.fill('#d-name', '<i>Nour & Sons</i>'); await ok(p); await p.waitForFunction(() => mode === 'new'); await p.reload(); await p.waitForFunction(() => mode === 'new');
+    await p.setInputFiles('#restore', file); await p.waitForSelector('#d-save'); await shot(p, 'dlg-restore'); await ok(p); await p.waitForFunction(() => mode === 'live'); assert.equal(await nr(sum), full, 'backup brings everything back'); await sound(p, 'restored');
+    // the example never touches real records
+    await nr(() => Do.demo()); await nr(() => Store.add({ kind: 'exp', cat: 'Other', amt: 999, acc: 'cash' })); await nr(() => Do.leaveDemo()); await p.waitForFunction(() => mode === 'live'); assert.equal(await nr(sum), full);
+    // cancelling a whole order puts everything back
+    await nr(() => go('order-' + [...B.orders.keys()][0])); await p.click('.head [data-name=voidOrder]'); await ok(p); await sound(p, 'cancelled order'); await go(p, 'home'); await shot(p, 'home', { fullPage: true });
+    const [csv] = await Promise.all([p.waitForEvent('download'), (async () => { await go(p, 'items'); await p.click('[data-do=csv]'); })()]); await csv.saveAs(path.join(shots, 'items.csv')); assert.match(fs.readFileSync(path.join(shots, 'items.csv'), 'utf8'), /Emma,Novels/);
+  }
+
+  if (part === 'claude') {
+    const p = await open({ viewport: { width: 1200, height: 800 } }); await p.fill('#w-name', 'Shop'); await p.click('[data-do=createShop]'); await p.waitForFunction(() => mode === 'live');
+    await p.evaluate(() => Open('item')); await p.fill('#d-name', 'Emma'); await p.fill('#d-price', '10'); await p.fill('#d-cost', '4'); await p.fill('#d-oq', '5'); await ok(p);
+    await go(p, 'pos'); await p.click('.tile'); await p.click('#cgo'); await p.waitForSelector('#d-text'); await p.click('#form [data-do=print]'); assert.match(await p.evaluate(() => __file.data), /INV-0001/); await p.click('[data-do=shut]'); await sound(p, 'claude'); assert.equal(await p.evaluate(() => Object.keys(__store).filter(k => k.startsWith('ledger')).length), 1);
+    await go(p, 'setup'); await p.click('.card [data-do=backup]'); assert.equal(await p.evaluate(() => JSON.parse(__file.data).entries.length), 4);
+  }
+  console.log(part, errs.length ? errs : 'OK'); if (errs.length) process.exitCode = 1; await br.close(); server.close();
+})().catch(e => { console.error(part, 'FAILED', e.message, (e.stack.match(/ui\.test\.js:\d+/) || [''])[0]); process.exit(1); });

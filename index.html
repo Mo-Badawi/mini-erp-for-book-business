@@ -1,17 +1,20 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Bookshop mini-ERP</title>
-<meta name="claude:search" content="A small business management system for a book and gift shop: till, orders, stock, buying, customers, money and reports in one app. People ring up sales, receive supplier orders, record expenses and see profit. Burgundy side bar, white pages, products drawn as book covers and wrapped gifts. Also known as a mini ERP, point of sale, inventory or shop manager.">
+<meta name="claude:search" content="A mini ERP for a small book and gift business: inventory, sales orders, shipments, invoices, customers, marketing offers, purchasing, money and reports. People take orders, ship and invoice them, run discounts and coupon codes, and see stock and profit. Clean business layout with a dark side menu and white tables. Also known as a shop management system, point of sale, inventory or order manager.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232448c5'/%3E%3Cpath d='M8 9h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v14h-6a3 3 0 0 0-2 1 3 3 0 0 0-2-1H8z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<nav id="nav" aria-label="Sections"></nav>
+<div id="shade" data-do="menu"></div>
+<nav id="nav" aria-label="Main menu"></nav>
 <div id="col">
+<header id="top"></header>
 <div id="banner"></div>
-<main id="main" tabindex="-1"><div class="wait"><h1>Opening your shop</h1><p>Fetching your products, sales and money.</p></div></main>
+<main id="main" tabindex="-1"><div class="wait"><h1>Opening your business</h1><p>Loading stock, orders and money.</p></div></main>
 </div>
 <dialog id="dlg"><form id="form" novalidate></form></dialog>
-<div id="toast" role="status" aria-live="polite"></div><div id="tip"></div>
-<script src="core.js"></script><script src="demo.js"></script><script src="app.js"></script><script src="dialogs.js"></script>
+<div id="toast" role="status" aria-live="polite"></div><div id="tip"></div><div id="paper"></div>
+<script src="core.js"></script><script src="demo.js"></script><script src="store.js"></script><script src="ui.js"></script><script src="pages.js"></script><script src="forms.js"></script><script src="start.js"></script>
 </body></html>
